@@ -39,7 +39,10 @@ These came up while building the action from `random-test` and the QScanner docs
 - [ ] The 5.1.0 release notes say code scans don't support policy evaluation, SBOM or secret detection. Is `evaluate-policy` + `code` supported in v5.2.0+? If it isn't, the action should reject that combination instead of letting it through.
 - [ ] The token was passed as `--access-token` on the command line. The QScanner docs recommend the `QUALYS_ACCESS_TOKEN` env var, so the action now uses only env vars and masks the values.
 - [ ] Exit code 43 (AUDIT: no policy matched the tags) wasn't handled and failed the build. It's now a warning by default, with an opt-in `fail-on-policy-audit`.
-- [ ] Report file names are guessed with `*.sarif*` / `*table*` globs. We should confirm the real file names per QScanner version and command.
+- [ ] Report file names: the live v5.2.0 run wrote `<sha>-Report.sarif.json` and `<sha>-Report.json`, so the `*.sarif*` match works. The `table` format is only printed to the console, not written to a file, so the job summary has no table. Should we build the summary from `Report.json` instead?
+- [ ] First live run (stock-agent, `get-report`, run 45970686746): the code scan found 28 vulnerabilities, and both the code and image SARIF uploads succeeded.
+- [ ] GitHub warns that `actions/checkout@v4` and `actions/upload-artifact@v4` run on deprecated Node 20. We should move to the newer major versions.
+- [ ] `QUALYS_POD` was stored as a secret, not a variable. The workflows now accept either (`vars.QUALYS_POD || secrets.QUALYS_POD`).
 - [ ] `download_qscanner.sh` (from qualys.com) uses `curl -k` (no TLS verification) and a fixed `/tmp/qscanner_extracted` path, which can collide when jobs run in parallel on self-hosted runners. Worth raising with the QScanner team.
 - [ ] `download_qscanner.sh` has no `darwin-arm64` / Windows binaries in v4.6.0, so macOS arm64 runners (`macos-latest`) fail. Check newer versions.
 - [ ] Possible next features: severity / QDS threshold gate (`--qds-threshold`), `--qualys-tags`, cache (`--cache local`) with `actions/cache`, PR comment with a summary, and SBOM output.
