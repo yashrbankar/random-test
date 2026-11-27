@@ -42,7 +42,7 @@ jobs:
         uses: ./
         with:
           access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
-          pod: ${{ vars.QUALYS_POD }}
+          pod: ${{ vars.QUALYS_POD || secrets.QUALYS_POD }}
           qscanner-version: ${{ inputs.qscanner-version }}
           scan-command: code
           target: scan-target
@@ -81,7 +81,7 @@ jobs:
         uses: ./
         with:
           access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
-          pod: ${{ vars.QUALYS_POD }}
+          pod: ${{ vars.QUALYS_POD || secrets.QUALYS_POD }}
           qscanner-version: ${{ inputs.qscanner-version }}
           scan-command: image
           target: qscanner-test:${{ github.sha }}
