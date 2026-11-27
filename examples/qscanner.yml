@@ -1,3 +1,5 @@
+# Example: copy to .github/workflows/qscanner.yml in the repository you want to scan
+# (e.g. yashrbankar/stock-agent, which has both source code and a Dockerfile).
 name: QScanner
 
 on:
@@ -5,12 +7,28 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+  security-events: write
+
 jobs:
+  code-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan source with QScanner
+        uses: Qualys/qscanner-action@v1
+        with:
+          access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
+          pod: ${{ vars.QUALYS_POD }}
+          qscanner-version: v5.2.0
+          scan-command: code
+          target: .
+          sarif-category: qscanner-code
+
   image-scan:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
 
@@ -22,26 +40,30 @@ jobs:
         with:
           access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
           pod: ${{ vars.QUALYS_POD }}
-          qscanner-version: v4.6.0
+          qscanner-version: v5.2.0
           scan-command: image
           target: myapp:${{ github.sha }}
+          scan-types: pkg,secret
           mode: evaluate-policy
           policy-tags: dev,all
+          sarif-category: qscanner-image
 
-  code-scan:
+  image-archive-scan:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
 
-      - name: Scan source with QScanner
+      - name: Build and save image
+        run: |
+          docker build -t myapp:${{ github.sha }} .
+          docker save myapp:${{ github.sha }} -o "$RUNNER_TEMP/myapp.tar"
+
+      - name: Scan image archive with QScanner
         uses: Qualys/qscanner-action@v1
         with:
           access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
           pod: ${{ vars.QUALYS_POD }}
-          qscanner-version: v4.6.0
-          scan-command: code
-          target: .
-          sarif-category: qscanner-code
+          qscanner-version: v5.2.0
+          scan-command: tar
+          target: ${{ runner.temp }}/myapp.tar
+          sarif-category: qscanner-tar

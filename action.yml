@@ -1,5 +1,5 @@
 name: 'Qualys QScanner'
-description: 'Scan container images and code repositories with Qualys QScanner and publish results to GitHub Advanced Security (SARIF).'
+description: 'Scan container images, image archives and source code with Qualys QScanner and publish findings to GitHub code scanning (SARIF).'
 author: 'Qualys'
 branding:
   icon: 'shield'
@@ -7,39 +7,73 @@ branding:
 
 inputs:
   access-token:
-    description: 'Qualys access token. Store it as a GitHub secret (e.g. QUALYS_ACCESS_TOKEN).'
-    required: true
+    description: 'Qualys access token. Store it as a secret (e.g. QUALYS_ACCESS_TOKEN). Either this or client-id/client-secret is required for any mode other than inventory-only.'
+    required: false
+    default: ''
+  client-id:
+    description: 'Qualys OAuth client ID (alternative to access-token; OAuth must be enabled for the subscription).'
+    required: false
+    default: ''
+  client-secret:
+    description: 'Qualys OAuth client secret (alternative to access-token).'
+    required: false
+    default: ''
   pod:
-    description: 'Qualys platform POD, e.g. US1, US2, US3, EU1, CA1.'
+    description: 'Qualys platform POD, e.g. US1, US2, US3, EU1, CA1, IN1. See https://www.qualys.com/platform-identification/.'
+    required: false
+    default: ''
+  gateway-url:
+    description: 'Custom gateway URL, for PODs not listed on the platform identification page. Used instead of pod.'
+    required: false
+    default: ''
+  qscanner-version:
+    description: 'QScanner version to install, e.g. v5.2.0. The `code` command requires v5.1.0 or later.'
     required: true
   scan-command:
-    description: 'QScanner command (target type) to run: image, code, image-archive, etc.'
+    description: 'QScanner command: image, tar (image archive) or code (source repository, QScanner >= v5.1.0).'
     required: false
     default: 'image'
   target:
-    description: 'Scan target. Image name/tag for `image`, path or clone URL for `code`.'
+    description: 'Scan target: image name/SHA for `image`, .tar path for `tar`, local path or clone URL for `code`.'
     required: true
-  qscanner-version:
-    description: 'QScanner version to download, e.g. v4.6.0.'
-    required: true
-  scan-types:
-    description: 'Comma separated scan types (e.g. os,sca,secret). Empty uses the QScanner default.'
-    required: false
-    default: ''
   mode:
     description: 'QScanner mode: inventory-only, scan-only, get-report or evaluate-policy.'
     required: false
     default: 'get-report'
+  scan-types:
+    description: 'Comma separated scan types (e.g. pkg,secret,compliance for images; sca for code). Empty uses the QScanner default.'
+    required: false
+    default: ''
   policy-tags:
     description: 'Comma separated policy tags used when mode is evaluate-policy.'
     required: false
     default: ''
   report-format:
-    description: 'Comma separated report formats. `sarif` is always added when upload-sarif is true.'
+    description: 'Comma separated report formats (table, json, sarif, gitlab). `sarif` is added automatically when upload-sarif is true.'
     required: false
-    default: 'table,sarif'
+    default: 'table,json'
   output-dir:
     description: 'Directory where QScanner writes reports. Defaults to $RUNNER_TEMP/qscanner-output.'
+    required: false
+    default: ''
+  log-level:
+    description: 'QScanner log level: debug, info, warn, error or fatal.'
+    required: false
+    default: 'info'
+  scan-timeout:
+    description: 'Scan timeout duration (e.g. 10m). Empty uses the QScanner default (5m).'
+    required: false
+    default: ''
+  registry-username:
+    description: 'Registry username for pulling private images (exported as QSCANNER_REGISTRY_USERNAME).'
+    required: false
+    default: ''
+  registry-password:
+    description: 'Registry password (exported as QSCANNER_REGISTRY_PASSWORD).'
+    required: false
+    default: ''
+  registry-token:
+    description: 'Registry token (exported as QSCANNER_REGISTRY_TOKEN).'
     required: false
     default: ''
   upload-sarif:
@@ -47,19 +81,31 @@ inputs:
     required: false
     default: 'true'
   sarif-category:
-    description: 'Category used for the SARIF upload.'
+    description: 'Category used for the SARIF upload. Use a distinct value per scan in the same workflow.'
     required: false
     default: 'qualys-qscanner'
   upload-artifact:
     description: 'Upload the QScanner output directory as a workflow artifact.'
     required: false
     default: 'false'
-  fail-on-policy-deny:
-    description: 'Fail the step when policy evaluation returns DENY (exit code 42). Only relevant for mode evaluate-policy.'
+  artifact-name:
+    description: 'Name of the uploaded artifact. Must be unique within a workflow run.'
+    required: false
+    default: 'qscanner-output'
+  job-summary:
+    description: 'Write the table report / scan result to the GitHub job summary.'
     required: false
     default: 'true'
+  fail-on-policy-deny:
+    description: 'Fail the step when policy evaluation returns DENY (exit code 42).'
+    required: false
+    default: 'true'
+  fail-on-policy-audit:
+    description: 'Fail the step when policy evaluation returns AUDIT, i.e. no policy was evaluated (exit code 43).'
+    required: false
+    default: 'false'
   extra-args:
-    description: 'Additional global QScanner flags, appended before the command (e.g. "--exclude-dirs **/testdata").'
+    description: 'Additional command options appended after the command (e.g. "--exclude-dirs **/testdata --detection-priority comprehensive").'
     required: false
     default: ''
 
@@ -67,92 +113,62 @@ outputs:
   exit-code:
     description: 'Exit code returned by QScanner.'
     value: ${{ steps.scan.outputs.exit-code }}
+  policy-result:
+    description: 'Policy evaluation result derived from the exit code: ALLOW, DENY, AUDIT (empty if not evaluate-policy or on error).'
+    value: ${{ steps.scan.outputs.policy-result }}
   sarif-file:
     description: 'Path to the generated SARIF report (empty if none).'
     value: ${{ steps.scan.outputs.sarif-file }}
   output-dir:
     description: 'Directory containing QScanner output.'
     value: ${{ steps.scan.outputs.output-dir }}
+  qscanner-path:
+    description: 'Path to the installed QScanner binary.'
+    value: ${{ steps.install.outputs.qscanner-path }}
 
 runs:
   using: 'composite'
   steps:
-    - name: Download QScanner
+    - name: Install QScanner
+      id: install
       shell: bash
       env:
         QSCANNER_VERSION: ${{ inputs.qscanner-version }}
-      run: |
-        set -euo pipefail
-        case "$RUNNER_OS" in
-          Linux) ;;
-          *) echo "::error::Only Linux runners are currently supported by this action."; exit 1 ;;
-        esac
-        mkdir -p "$RUNNER_TEMP/qscanner-bin"
-        cd "$RUNNER_TEMP/qscanner-bin"
-        curl -sSfLO "https://www.qualys.com/qscanner/download/${QSCANNER_VERSION}/download_qscanner.sh"
-        bash download_qscanner.sh
-        echo "QSCANNER_BIN=$(find "$PWD" -type f -name qscanner | head -n 1)" >> "$GITHUB_ENV"
+      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
 
     - name: Run QScanner
       id: scan
       shell: bash
       env:
+        QSCANNER_BIN: ${{ steps.install.outputs.qscanner-path }}
+        QSCANNER_VERSION: ${{ inputs.qscanner-version }}
         QUALYS_ACCESS_TOKEN: ${{ inputs.access-token }}
+        QUALYS_CLIENT_ID: ${{ inputs.client-id }}
+        QUALYS_CLIENT_SECRET: ${{ inputs.client-secret }}
+        QSCANNER_REGISTRY_USERNAME: ${{ inputs.registry-username }}
+        QSCANNER_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+        QSCANNER_REGISTRY_TOKEN: ${{ inputs.registry-token }}
         IN_POD: ${{ inputs.pod }}
+        IN_GATEWAY_URL: ${{ inputs.gateway-url }}
         IN_COMMAND: ${{ inputs.scan-command }}
         IN_TARGET: ${{ inputs.target }}
-        IN_SCAN_TYPES: ${{ inputs.scan-types }}
         IN_MODE: ${{ inputs.mode }}
+        IN_SCAN_TYPES: ${{ inputs.scan-types }}
         IN_POLICY_TAGS: ${{ inputs.policy-tags }}
         IN_REPORT_FORMAT: ${{ inputs.report-format }}
         IN_OUTPUT_DIR: ${{ inputs.output-dir }}
+        IN_LOG_LEVEL: ${{ inputs.log-level }}
+        IN_SCAN_TIMEOUT: ${{ inputs.scan-timeout }}
         IN_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        IN_JOB_SUMMARY: ${{ inputs.job-summary }}
         IN_FAIL_ON_DENY: ${{ inputs.fail-on-policy-deny }}
+        IN_FAIL_ON_AUDIT: ${{ inputs.fail-on-policy-audit }}
         IN_EXTRA_ARGS: ${{ inputs.extra-args }}
-      run: |
-        set -uo pipefail
-        OUT_DIR="${IN_OUTPUT_DIR:-$RUNNER_TEMP/qscanner-output}"
-        mkdir -p "$OUT_DIR"
-
-        FORMATS="$IN_REPORT_FORMAT"
-        if [ "$IN_UPLOAD_SARIF" = "true" ] && [[ ",$FORMATS," != *",sarif,"* ]]; then
-          FORMATS="${FORMATS:+$FORMATS,}sarif"
-        fi
-
-        ARGS=(--pod "$IN_POD" --access-token "$QUALYS_ACCESS_TOKEN" --mode "$IN_MODE" --output-dir "$OUT_DIR")
-        [ -n "$FORMATS" ] && ARGS+=(--report-format "$FORMATS")
-        [ -n "$IN_SCAN_TYPES" ] && ARGS+=(--scan-types "$IN_SCAN_TYPES")
-        [ -n "$IN_POLICY_TAGS" ] && ARGS+=(--policy-tags "$IN_POLICY_TAGS")
-        if [ -n "$IN_EXTRA_ARGS" ]; then
-          read -r -a EXTRA <<< "$IN_EXTRA_ARGS"
-          ARGS+=("${EXTRA[@]}")
-        fi
-
-        "$QSCANNER_BIN" "${ARGS[@]}" "$IN_COMMAND" "$IN_TARGET"
-        RC=$?
-
-        SARIF_FILE="$(find "$OUT_DIR" -maxdepth 1 -name '*Report.sarif.json' | head -n 1)"
-        {
-          echo "exit-code=$RC"
-          echo "sarif-file=$SARIF_FILE"
-          echo "output-dir=$OUT_DIR"
-        } >> "$GITHUB_OUTPUT"
-
-        # 42 = EXIT_POLICY_EVALUATION_DENY. Defer failure so SARIF upload still runs.
-        if [ "$RC" -eq 0 ]; then
-          exit 0
-        fi
-        if [ "$RC" -eq 42 ] && [ "$IN_FAIL_ON_DENY" != "true" ]; then
-          echo "::warning::Policy evaluation returned DENY (exit code 42)."
-          exit 0
-        fi
-        echo "FAILED_RC=$RC" >> "$GITHUB_ENV"
-        echo "::error::QScanner exited with code $RC"
-        exit 0
+      run: bash "$GITHUB_ACTION_PATH/scripts/scan.sh"
 
     - name: Upload SARIF to GitHub code scanning
       if: ${{ always() && inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-file != '' }}
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@v4
       with:
         sarif_file: ${{ steps.scan.outputs.sarif-file }}
         category: ${{ inputs.sarif-category }}
@@ -161,13 +177,15 @@ runs:
       if: ${{ always() && inputs.upload-artifact == 'true' && steps.scan.outputs.output-dir != '' }}
       uses: actions/upload-artifact@v4
       with:
-        name: qscanner-output
+        name: ${{ inputs.artifact-name }}
         path: ${{ steps.scan.outputs.output-dir }}
+        if-no-files-found: warn
 
-    - name: Fail on QScanner error
-      if: ${{ always() }}
+    - name: Report QScanner result
+      if: ${{ always() && steps.scan.outputs.fail-rc != '' }}
       shell: bash
+      env:
+        FAIL_RC: ${{ steps.scan.outputs.fail-rc }}
       run: |
-        if [ -n "${FAILED_RC:-}" ]; then
-          exit "$FAILED_RC"
-        fi
+        echo "::error::QScanner failed with exit code $FAIL_RC"
+        exit "$FAIL_RC"
