@@ -1,23 +1,37 @@
-name: Release
+name: Test QScanner
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'QScanner mode'
+        required: true
+        type: choice
+        default: get-report
+        options:
+          - inventory-only
+          - scan-only
+          - get-report
+          - evaluate-policy
 
 permissions:
-  contents: write
+  contents: read
+  security-events: write
 
 jobs:
-  update-major-tag:
+  code-scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Move major version tag (e.g. v1)
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          MAJOR="${TAG%%.*}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -fa "$MAJOR" -m "Update $MAJOR to $TAG"
-          git push origin "$MAJOR" --force
+
+      - name: Scan source with QScanner
+        uses: ./
+        with:
+          access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
+          pod: ${{ vars.QUALYS_POD }}
+          qscanner-version: v4.6.0
+          scan-command: code
+          target: .
+          mode: ${{ inputs.mode }}
+          policy-tags: ${{ inputs.mode == 'evaluate-policy' && 'dev,all' || '' }}
+          sarif-category: qscanner-test-${{ inputs.mode }}
