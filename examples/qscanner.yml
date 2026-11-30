@@ -31,31 +31,3 @@ jobs:
           pod: ${{ vars.QUALYS_POD }}
           scan-types: sca,secret
           sarif-category: qscanner-code
-
-  image-scan:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: Build image
-        run: docker build -t app:${{ github.sha }} .
-
-      - name: Scan image with QScanner
-        id: qscanner
-        uses: Qualys/qscanner-action@v1
-        with:
-          command: image
-          target: app:${{ github.sha }}
-          client-id: ${{ secrets.QUALYS_CLIENT_ID }}
-          client-secret: ${{ secrets.QUALYS_CLIENT_SECRET }}
-          pod: ${{ vars.QUALYS_POD }}
-          mode: evaluate-policy
-          policy-tags: ci
-          sarif-category: qscanner-image
-          upload-artifact: 'true'
-          artifact-name: qscanner-image

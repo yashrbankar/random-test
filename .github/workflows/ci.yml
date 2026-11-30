@@ -91,24 +91,3 @@ jobs:
           test "$AGAIN_PATH" = "$QSCANNER_PATH"
           test "$AGAIN_EXIT_CODE" = 0
           command -v qscanner
-
-  smoke-image:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Image scan
-        id: image
-        uses: ./
-        with:
-          command: image
-          target: alpine:3.20
-          mode: inventory-only
-          upload-sarif: 'false'
-      - name: Check outputs
-        env:
-          EXIT_CODE: ${{ steps.image.outputs.exit-code }}
-        run: test "$EXIT_CODE" = 0
