@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Covers .github/workflows/*.yml and the composite action.yml in the repository root.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ['*']

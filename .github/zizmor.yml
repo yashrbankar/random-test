@@ -1,0 +1,5 @@
+# zizmor configuration (https://docs.zizmor.sh/configuration/)
+rules:
+  # The workflows test the action from the checked-out tree with `uses: ./`, which is the intended behaviour.
+  self-repository:
+    disable: true

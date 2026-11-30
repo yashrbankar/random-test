@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Test double for the qscanner binary. Records its arguments and credential env per call, writes fake reports
+# and exits with the next code from STUB_RCS (space separated, one per call; default 0).
+set -u
+calls="$STUB_DIR/calls"
+n=$(( $(cat "$calls" 2>/dev/null || echo 0) + 1 ))
+echo "$n" > "$calls"
+printf '%s\n' "$@" > "$STUB_DIR/args.$n"
+{
+  echo "QUALYS_CLIENT_ID=${QUALYS_CLIENT_ID:-}"
+  echo "QUALYS_CLIENT_SECRET=${QUALYS_CLIENT_SECRET:-}"
+  echo "QUALYS_ACCESS_TOKEN=${QUALYS_ACCESS_TOKEN:-}"
+  echo "QSCANNER_REGISTRY_USERNAME=${QSCANNER_REGISTRY_USERNAME:-}"
+  echo "QSCANNER_REGISTRY_PASSWORD=${QSCANNER_REGISTRY_PASSWORD:-}"
+} > "$STUB_DIR/env.$n"
+
+[ "${1:-}" = "--version" ] && { echo "qscanner version ${STUB_VERSION:-5.2.0-3}"; exit 0; }
+
+out=""
+prev=""
+for a in "$@"; do
+  [ "$prev" = "--output-dir" ] && out="$a"
+  prev="$a"
+done
+if [ -n "$out" ] && [ -n "${STUB_WRITE_SARIF:-}" ]; then
+  sleep 1   # make sure the report is newer than the marker file on coarse-mtime filesystems
+  cp "$STUB_WRITE_SARIF" "$out/abc123-Report.sarif.json"
+fi
+
+read -r -a rcs <<< "${STUB_RCS:-0}"
+idx=$(( n - 1 ))
+exit "${rcs[$idx]:-0}"

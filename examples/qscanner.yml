@@ -1,69 +1,61 @@
-# Example: copy to .github/workflows/qscanner.yml in the repository you want to scan
-# (e.g. yashrbankar/stock-agent, which has both source code and a Dockerfile).
+# Example: copy to .github/workflows/qscanner.yml in the repository you want to scan.
+# Needs secrets QUALYS_CLIENT_ID + QUALYS_CLIENT_SECRET (or QUALYS_ACCESS_TOKEN) and variable QUALYS_POD.
 name: QScanner
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '0 3 * * 1'   # weekly, picks up newly published vulnerabilities
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   code-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Scan source with QScanner
         uses: Qualys/qscanner-action@v1
         with:
-          access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
+          client-id: ${{ secrets.QUALYS_CLIENT_ID }}
+          client-secret: ${{ secrets.QUALYS_CLIENT_SECRET }}
           pod: ${{ vars.QUALYS_POD }}
-          qscanner-version: v5.2.0
-          scan-command: code
-          target: .
+          scan-types: sca,secret
           sarif-category: qscanner-code
 
   image-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Build image
-        run: docker build -t myapp:${{ github.sha }} .
+        run: docker build -t app:${{ github.sha }} .
 
       - name: Scan image with QScanner
+        id: qscanner
         uses: Qualys/qscanner-action@v1
         with:
-          access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
+          command: image
+          target: app:${{ github.sha }}
+          client-id: ${{ secrets.QUALYS_CLIENT_ID }}
+          client-secret: ${{ secrets.QUALYS_CLIENT_SECRET }}
           pod: ${{ vars.QUALYS_POD }}
-          qscanner-version: v5.2.0
-          scan-command: image
-          target: myapp:${{ github.sha }}
-          scan-types: pkg,secret
           mode: evaluate-policy
-          policy-tags: dev,all
+          policy-tags: ci
           sarif-category: qscanner-image
-
-  image-archive-scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build and save image
-        run: |
-          docker build -t myapp:${{ github.sha }} .
-          docker save myapp:${{ github.sha }} -o "$RUNNER_TEMP/myapp.tar"
-
-      - name: Scan image archive with QScanner
-        uses: Qualys/qscanner-action@v1
-        with:
-          access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
-          pod: ${{ vars.QUALYS_POD }}
-          qscanner-version: v5.2.0
-          scan-command: tar
-          target: ${{ runner.temp }}/myapp.tar
-          sarif-category: qscanner-tar
+          upload-artifact: 'true'
+          artifact-name: qscanner-image

@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ShellCheck
+        run: shellcheck --severity=warning scripts/*.sh tests/run.sh tests/stub/qscanner
+      - name: actionlint
+        run: pipx run --spec actionlint-py==1.7.12.25 actionlint -color
+      - name: zizmor (GitHub Actions security audit)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.32.0 --format=github .
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run tests
+        run: bash tests/run.sh
+
+  # Runs the action for real without Qualys credentials (inventory-only never talks to the Qualys platform).
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Code scan (installs QScanner)
+        id: code
+        uses: ./
+        with:
+          mode: inventory-only
+          upload-sarif: 'false'
+
+      - name: Second scan reusing the installed binary
+        id: again
+        uses: ./
+        with:
+          mode: inventory-only
+          output-dir: ${{ runner.temp }}/qscanner-second
+          upload-sarif: 'false'
+          skip-setup: 'true'
+          job-summary: 'false'
+
+      - name: Check outputs
+        env:
+          EXIT_CODE: ${{ steps.code.outputs.exit-code }}
+          AUTH_METHOD: ${{ steps.code.outputs.auth-method }}
+          QSCANNER_PATH: ${{ steps.code.outputs.qscanner-path }}
+          QSCANNER_VERSION: ${{ steps.code.outputs.qscanner-version }}
+          OUTPUT_DIR: ${{ steps.code.outputs.output-dir }}
+          AGAIN_PATH: ${{ steps.again.outputs.qscanner-path }}
+          AGAIN_EXIT_CODE: ${{ steps.again.outputs.exit-code }}
+        run: |
+          set -x
+          test "$EXIT_CODE" = 0
+          test "$AUTH_METHOD" = none
+          test -x "$QSCANNER_PATH"
+          [[ "$QSCANNER_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]
+          ls "$OUTPUT_DIR"/*ScanResult.json
+          test "$AGAIN_PATH" = "$QSCANNER_PATH"
+          test "$AGAIN_EXIT_CODE" = 0
+          command -v qscanner
+
+  smoke-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image scan
+        id: image
+        uses: ./
+        with:
+          command: image
+          target: alpine:3.20
+          mode: inventory-only
+          upload-sarif: 'false'
+      - name: Check outputs
+        env:
+          EXIT_CODE: ${{ steps.image.outputs.exit-code }}
+        run: test "$EXIT_CODE" = 0

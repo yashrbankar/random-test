@@ -1,4 +1,7 @@
-name: Test QScanner
+name: Integration test
+
+# Runs the action against the Qualys platform. Needs secrets QUALYS_CLIENT_ID + QUALYS_CLIENT_SECRET and/or
+# QUALYS_ACCESS_TOKEN, and QUALYS_POD as a variable (or secret).
 on:
   workflow_dispatch:
     inputs:
@@ -13,38 +16,44 @@ on:
           - get-report
           - evaluate-policy
       qscanner-version:
-        description: 'QScanner version (code scan needs >= v5.1.0)'
+        description: 'QScanner version (v5.1.0+ for code scans), or latest'
         required: true
-        default: v5.2.0
+        default: latest
       target-repo:
         description: 'Repository to scan (owner/name)'
         required: true
         default: yashrbankar/stock-agent
 
-permissions:
-  contents: read
-  security-events: write
+permissions: {}
 
 jobs:
   code-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout scan target
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.target-repo }}
           path: scan-target
+          persist-credentials: false
 
       - name: Scan source with QScanner
         id: qscanner
         uses: ./
         with:
+          client-id: ${{ secrets.QUALYS_CLIENT_ID }}
+          client-secret: ${{ secrets.QUALYS_CLIENT_SECRET }}
           access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
           pod: ${{ vars.QUALYS_POD || secrets.QUALYS_POD }}
           qscanner-version: ${{ inputs.qscanner-version }}
-          scan-command: code
+          command: code
           target: scan-target
           mode: ${{ inputs.mode }}
           policy-tags: ${{ inputs.mode == 'evaluate-policy' && 'dev,all' || '' }}
@@ -55,53 +64,51 @@ jobs:
       - name: Show outputs
         if: always()
         env:
-          EXIT_CODE: ${{ steps.qscanner.outputs.exit-code }}
-          POLICY_RESULT: ${{ steps.qscanner.outputs.policy-result }}
-          SARIF_FILE: ${{ steps.qscanner.outputs.sarif-file }}
-        run: |
-          echo "exit-code=$EXIT_CODE"
-          echo "policy-result=$POLICY_RESULT"
-          echo "sarif-file=$SARIF_FILE"
+          OUTPUTS: ${{ toJSON(steps.qscanner.outputs) }}
+        run: echo "$OUTPUTS"
 
   image-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout scan target
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.target-repo }}
           path: scan-target
+          persist-credentials: false
 
       - name: Build image
-        run: docker build -t qscanner-test:${{ github.sha }} scan-target
+        env:
+          IMAGE: qscanner-test:${{ github.sha }}
+        run: docker build -t "$IMAGE" scan-target
 
       - name: Scan image with QScanner
+        id: qscanner
         uses: ./
         with:
+          client-id: ${{ secrets.QUALYS_CLIENT_ID }}
+          client-secret: ${{ secrets.QUALYS_CLIENT_SECRET }}
           access-token: ${{ secrets.QUALYS_ACCESS_TOKEN }}
           pod: ${{ vars.QUALYS_POD || secrets.QUALYS_POD }}
           qscanner-version: ${{ inputs.qscanner-version }}
-          scan-command: image
+          command: image
           target: qscanner-test:${{ github.sha }}
-          mode: ${{ inputs.mode }}
           scan-types: pkg,secret
+          mode: ${{ inputs.mode }}
           policy-tags: ${{ inputs.mode == 'evaluate-policy' && 'dev,all' || '' }}
           sarif-category: qscanner-image-${{ inputs.mode }}
           upload-artifact: 'true'
           artifact-name: qscanner-image-${{ inputs.mode }}
 
-  # Validates installation and input handling without needing Qualys credentials.
-  smoke:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Inventory-only scan of this repo
-        uses: ./
-        with:
-          qscanner-version: ${{ inputs.qscanner-version }}
-          scan-command: code
-          target: .
-          mode: inventory-only
-          upload-sarif: 'false'
+      - name: Show outputs
+        if: always()
+        env:
+          OUTPUTS: ${{ toJSON(steps.qscanner.outputs) }}
+        run: echo "$OUTPUTS"

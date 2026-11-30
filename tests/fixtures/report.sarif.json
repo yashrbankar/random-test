@@ -1,0 +1,13 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "QScanner", "rules": [] } },
+      "results": [
+        { "ruleId": "QID-1", "level": "error", "message": { "text": "a" } },
+        { "ruleId": "QID-2", "level": "error", "message": { "text": "b" } },
+        { "ruleId": "QID-3", "level": "warning", "message": { "text": "c" } }
+      ]
+    }
+  ]
+}
