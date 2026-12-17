@@ -1,54 +1,11 @@
 name: 'Qualys QScanner'
-description: 'Scan source code, container images and artifacts with Qualys QScanner and publish findings to GitHub code scanning.'
+description: 'Scan source code for vulnerable dependencies (SCA) and secrets with Qualys QScanner and publish findings to GitHub code scanning.'
 author: 'Qualys'
 branding:
   icon: 'shield'
   color: 'red'
 
 inputs:
-  # --- What to scan -------------------------------------------------------------------------------------------
-  command:
-    description: 'QScanner command: code (source repository), image (container image), image-archive (docker/OCI tar), rootfs (filesystem) or archive (zip/tar/...).'
-    required: false
-    default: 'code'
-  target:
-    description: 'Scan target: path or clone URL for code (default `.`), image reference for image, file path for image-archive/archive, directory for rootfs.'
-    required: false
-    default: ''
-  mode:
-    description: 'QScanner mode: auto, inventory-only, scan-only, get-report or evaluate-policy. `auto` uses get-report when credentials are set, otherwise inventory-only.'
-    required: false
-    default: 'auto'
-  scan-types:
-    description: 'Comma separated QScanner scan types (e.g. pkg,secret). Empty uses the QScanner default; `all` needs QScanner v5.4.0+.'
-    required: false
-    default: ''
-  policy-tags:
-    description: 'Comma separated policy tags used when mode is evaluate-policy.'
-    required: false
-    default: ''
-  qualys-tags:
-    description: 'Comma separated tags applied to the scanned asset in Qualys (ignored in inventory-only mode).'
-    required: false
-    default: ''
-  exclude-dirs:
-    description: 'Comma separated directory patterns to skip, e.g. `**/testdata,**/node_modules`.'
-    required: false
-    default: ''
-  exclude-files:
-    description: 'Comma separated file patterns to skip, e.g. `**/*_test.go`.'
-    required: false
-    default: ''
-  scan-timeout:
-    description: 'Scan timeout duration, e.g. 10m. Empty uses the QScanner default.'
-    required: false
-    default: ''
-  extra-args:
-    description: 'Additional QScanner command options, split on whitespace (e.g. "--detection-priority comprehensive"). Credentials are rejected here.'
-    required: false
-    default: ''
-
-  # --- Qualys platform and credentials ------------------------------------------------------------------------
   client-id:
     description: 'Qualys OAuth client ID (preferred). Falls back to the QUALYS_CLIENT_ID env variable.'
     required: false
@@ -57,60 +14,32 @@ inputs:
     description: 'Qualys OAuth client secret. Store it as a secret. Falls back to the QUALYS_CLIENT_SECRET env variable.'
     required: false
     default: ''
-  client-type:
-    description: 'OAuth client type: user or subscription (QScanner v5.2.0+). Empty uses the QScanner default (user).'
-    required: false
-    default: ''
   access-token:
-    description: 'Qualys access token (deprecated by Qualys in favour of OAuth). Store it as a secret. Falls back to QUALYS_ACCESS_TOKEN. Used alone, or as fallback when OAuth fails.'
+    description: 'Qualys access token. Store it as a secret. Falls back to QUALYS_ACCESS_TOKEN. Used alone, or as fallback when OAuth fails.'
     required: false
     default: ''
   pod:
-    description: 'Qualys platform POD, e.g. US1, US2, EU1, IN1. Falls back to the QUALYS_POD env variable. See https://www.qualys.com/platform-identification/.'
+    description: 'Qualys platform POD, e.g. US1, EU1. Falls back to the QUALYS_POD env variable. See https://www.qualys.com/platform-identification/.'
     required: false
     default: ''
-  gateway-url:
-    description: 'Custom gateway URL for PODs not covered by `pod`. Used instead of pod.'
+  mode:
+    description: 'QScanner mode: auto, inventory-only, scan-only, get-report or evaluate-policy. `auto` uses get-report when credentials are set, otherwise inventory-only.'
+    required: false
+    default: 'auto'
+  scan-types:
+    description: 'Comma separated QScanner scan types.'
+    required: false
+    default: 'sca,secret'
+  policy-tags:
+    description: 'Comma separated policy tags used when mode is evaluate-policy.'
     required: false
     default: ''
-
-  # --- Private registries / repositories ----------------------------------------------------------------------
-  registry-username:
-    description: 'Username for a private image registry or code repository (QSCANNER_REGISTRY_USERNAME).'
+  qscanner-version:
+    description: 'QScanner version to install (v5.1.0+), e.g. v5.2.0, or `latest`.'
     required: false
-    default: ''
-  registry-password:
-    description: 'Password for registry-username. Store it as a secret (QSCANNER_REGISTRY_PASSWORD).'
-    required: false
-    default: ''
-  registry-token:
-    description: 'Bearer token for a private registry or repository, instead of a password. Store it as a secret (QSCANNER_REGISTRY_TOKEN).'
-    required: false
-    default: ''
-
-  # --- Output -------------------------------------------------------------------------------------------------
-  report-format:
-    description: 'Comma separated report formats (table, json, sarif, gitlab, cyclonedx). `sarif` is added automatically when upload-sarif is true.'
-    required: false
-    default: 'table,json'
-  format:
-    description: 'Comma separated inventory formats (json, spdx, cyclonedx, spdx-tlv, table, db). Empty uses the QScanner default. Use this for SBOMs.'
-    required: false
-    default: ''
-  output-dir:
-    description: 'Directory where QScanner writes its output. Defaults to $RUNNER_TEMP/qscanner-output.'
-    required: false
-    default: ''
-  log-level:
-    description: 'QScanner log level: trace, debug, info, warn, error or fatal.'
-    required: false
-    default: 'info'
-  upload-sarif:
-    description: 'Upload the SARIF report to GitHub code scanning (needs `security-events: write`).'
-    required: false
-    default: 'true'
+    default: 'latest'
   sarif-category:
-    description: 'Category of the SARIF upload. Use a distinct value per scan in the same workflow.'
+    description: 'Category of the SARIF upload to GitHub code scanning (needs `security-events: write`).'
     required: false
     default: 'qualys-qscanner'
   upload-artifact:
@@ -121,30 +50,6 @@ inputs:
     description: 'Name of the uploaded artifact. Must be unique within a workflow run.'
     required: false
     default: 'qscanner-output'
-  job-summary:
-    description: 'Write the scan result to the GitHub job summary.'
-    required: false
-    default: 'true'
-
-  # --- Gating -------------------------------------------------------------------------------------------------
-  fail-on-policy-deny:
-    description: 'Fail the step when policy evaluation returns DENY (exit code 42).'
-    required: false
-    default: 'true'
-  fail-on-policy-audit:
-    description: 'Fail the step when policy evaluation returns AUDIT, i.e. no policy matched (exit code 43).'
-    required: false
-    default: 'false'
-
-  # --- Setup --------------------------------------------------------------------------------------------------
-  qscanner-version:
-    description: 'QScanner version to install, e.g. v5.2.0, or `latest`. Pin a version for reproducible builds.'
-    required: false
-    default: 'latest'
-  cache:
-    description: 'Cache QScanner data (java-db, layer cache) with actions/cache.'
-    required: false
-    default: 'true'
 
 outputs:
   exit-code:
@@ -156,21 +61,9 @@ outputs:
   sarif-file:
     description: 'Path to the generated SARIF report (empty if none).'
     value: ${{ steps.scan.outputs.sarif-file }}
-  findings-count:
-    description: 'Number of results in the SARIF report (empty if there is no SARIF report or jq is unavailable).'
-    value: ${{ steps.scan.outputs.findings-count }}
   output-dir:
     description: 'Directory containing the QScanner output.'
     value: ${{ steps.scan.outputs.output-dir }}
-  auth-method:
-    description: 'Credentials used for the final QScanner run: oauth, access-token, access-token-fallback (OAuth failed) or none.'
-    value: ${{ steps.scan.outputs.auth-method }}
-  qscanner-path:
-    description: 'Path to the QScanner binary.'
-    value: ${{ steps.install.outputs.qscanner-path }}
-  qscanner-version:
-    description: 'QScanner version used (resolved when qscanner-version is latest).'
-    value: ${{ steps.install.outputs.qscanner-version }}
 
 runs:
   using: 'composite'
@@ -182,57 +75,23 @@ runs:
         QSCANNER_VERSION: ${{ inputs.qscanner-version }}
       run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
 
-    # Caches java-db and the image layer cache. The secret-detection config fetched from the Qualys platform is
-    # excluded: caches are readable by every workflow of the repository.
-    - name: Cache QScanner data
-      if: ${{ inputs.cache == 'true' }}
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: |
-          ${{ runner.temp }}/qscanner-cache
-          !${{ runner.temp }}/qscanner-cache/secret_config.json
-        key: qscanner-cache-${{ steps.install.outputs.os-arch }}-${{ steps.install.outputs.date }}
-        restore-keys: qscanner-cache-${{ steps.install.outputs.os-arch }}-
-
     - name: Run QScanner
       id: scan
       shell: bash
       env:
         QSCANNER_BIN: ${{ steps.install.outputs.qscanner-path }}
-        QSCANNER_VERSION: ${{ steps.install.outputs.qscanner-version }}
-        CACHE_DIR: ${{ inputs.cache == 'true' && format('{0}/qscanner-cache', runner.temp) || '' }}
         # Inputs use IN_* names so QUALYS_* variables set in the caller's workflow/job env are not overridden.
-        IN_COMMAND: ${{ inputs.command }}
-        IN_TARGET: ${{ inputs.target }}
+        IN_CLIENT_ID: ${{ inputs.client-id }}
+        IN_CLIENT_SECRET: ${{ inputs.client-secret }}
+        IN_ACCESS_TOKEN: ${{ inputs.access-token }}
+        IN_POD: ${{ inputs.pod }}
         IN_MODE: ${{ inputs.mode }}
         IN_SCAN_TYPES: ${{ inputs.scan-types }}
         IN_POLICY_TAGS: ${{ inputs.policy-tags }}
-        IN_QUALYS_TAGS: ${{ inputs.qualys-tags }}
-        IN_EXCLUDE_DIRS: ${{ inputs.exclude-dirs }}
-        IN_EXCLUDE_FILES: ${{ inputs.exclude-files }}
-        IN_SCAN_TIMEOUT: ${{ inputs.scan-timeout }}
-        IN_EXTRA_ARGS: ${{ inputs.extra-args }}
-        IN_CLIENT_ID: ${{ inputs.client-id }}
-        IN_CLIENT_SECRET: ${{ inputs.client-secret }}
-        IN_CLIENT_TYPE: ${{ inputs.client-type }}
-        IN_ACCESS_TOKEN: ${{ inputs.access-token }}
-        IN_POD: ${{ inputs.pod }}
-        IN_GATEWAY_URL: ${{ inputs.gateway-url }}
-        IN_REGISTRY_USERNAME: ${{ inputs.registry-username }}
-        IN_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
-        IN_REGISTRY_TOKEN: ${{ inputs.registry-token }}
-        IN_REPORT_FORMAT: ${{ inputs.report-format }}
-        IN_FORMAT: ${{ inputs.format }}
-        IN_OUTPUT_DIR: ${{ inputs.output-dir }}
-        IN_LOG_LEVEL: ${{ inputs.log-level }}
-        IN_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
-        IN_JOB_SUMMARY: ${{ inputs.job-summary }}
-        IN_FAIL_ON_DENY: ${{ inputs.fail-on-policy-deny }}
-        IN_FAIL_ON_AUDIT: ${{ inputs.fail-on-policy-audit }}
       run: bash "$GITHUB_ACTION_PATH/scripts/scan.sh"
 
     - name: Upload SARIF to GitHub code scanning
-      if: ${{ always() && inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-file != '' }}
+      if: ${{ always() && steps.scan.outputs.sarif-file != '' }}
       uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         sarif_file: ${{ steps.scan.outputs.sarif-file }}
