@@ -48,7 +48,7 @@ GLOBAL_ARGS=(--output-dir "$OUT_DIR")
 CMD_ARGS=(--mode "$MODE")
 SCAN_TYPES="$(nospace "${IN_SCAN_TYPES:-}")"
 [ -n "$SCAN_TYPES" ] && CMD_ARGS+=(--scan-types "$SCAN_TYPES")
-case "$MODE" in get-report | evaluate-policy) CMD_ARGS+=(--report-format table,json,sarif) ;; esac
+case "$MODE" in get-report | evaluate-policy) CMD_ARGS+=(--report-format "table,json,sarif") ;; esac
 [ "$MODE" = "evaluate-policy" ] && [ -n "${IN_POLICY_TAGS:-}" ] && CMD_ARGS+=(--policy-tags "$(nospace "$IN_POLICY_TAGS")")
 
 # Runs QScanner with exactly one Qualys credential set ($1: oauth | access-token | none), exported only to that
