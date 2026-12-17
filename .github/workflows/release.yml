@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.release.tag_name }}
-          persist-credentials: true # zizmor: ignore[artipacked] needed to push the major tag; no artifacts are uploaded
+          persist-credentials: true # needed to push the major tag; no artifacts are uploaded
 
       - name: Move major version tag
         env:
