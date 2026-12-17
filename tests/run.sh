@@ -40,7 +40,9 @@ check "exit 0" eq "$STATUS" 0
 check "mode inventory-only" has "--mode inventory-only"
 check "code command" has "code"
 check "target . last" eq "$(tail -n 1 "$T/stub/args.1")" .
-check "default scan types" has "--scan-types sca,secret"
+check "secret dropped offline" has "--scan-types sca"
+check "warns about secret" grep -q "Scan type 'secret' needs credentials" "$T/log"
+check "no credentials passed" eq "$(envof 1 QUALYS_CLIENT_ID)/$(envof 1 QUALYS_ACCESS_TOKEN)" "/"
 check "no report-format offline" hasnt "--report-format"
 check "no pod flag" hasnt "--pod"
 check "no fail" eq "$(output fail-rc)" ""
@@ -60,6 +62,32 @@ check "get-report" has "--mode get-report"
 check "pod from env" has "--pod EU1"
 check "token passed" eq "$(envof 1 QUALYS_ACCESS_TOKEN)" envtok
 
+t "inventory-only with access token -> token passed, secret kept"
+run_scan IN_MODE=inventory-only IN_ACCESS_TOKEN=tok IN_POD=US1
+check "exit 0" eq "$STATUS" 0
+check "inventory-only" has "--mode inventory-only"
+check "secret kept" has "--scan-types sca,secret"
+check "pod" has "--pod US1"
+check "token passed" eq "$(envof 1 QUALYS_ACCESS_TOKEN)" tok
+check "no report-format" hasnt "--report-format"
+
+t "inventory-only with OAuth fails with 61 -> access token fallback"
+run_scan IN_MODE=inventory-only IN_CLIENT_ID=cid IN_CLIENT_SECRET=cs IN_ACCESS_TOKEN=tok IN_POD=US1 STUB_RCS="61 0"
+check "two runs" eq "$(calls)" 2
+check "first run OAuth only" eq "$(envof 1 QUALYS_CLIENT_ID)/$(envof 1 QUALYS_ACCESS_TOKEN)" "cid/"
+check "second run token only" eq "$(envof 2 QUALYS_ACCESS_TOKEN)/$(envof 2 QUALYS_CLIENT_ID)" "tok/"
+check "no fail" eq "$(output fail-rc)" ""
+
+t "inventory-only with credentials but no pod drops secret"
+run_scan IN_MODE=inventory-only IN_ACCESS_TOKEN=tok
+check "exit 0" eq "$STATUS" 0
+check "secret dropped" has "--scan-types sca"
+
+t "secret only without credentials is rejected"
+run_scan IN_MODE=inventory-only IN_SCAN_TYPES=secret
+check "exit 2" eq "$STATUS" 2
+check "qscanner not run" eq "$(calls)" 0
+
 t "OAuth fails with 1 -> access token fallback"
 run_scan IN_CLIENT_ID=cid IN_CLIENT_SECRET=cs IN_ACCESS_TOKEN=tok IN_POD=US1 STUB_RCS="1 0"
 check "two runs" eq "$(calls)" 2
@@ -76,7 +104,7 @@ check "one run" eq "$(calls)" 1
 check "fail-rc 13" eq "$(output fail-rc)" 13
 
 t "custom scan types are normalised"
-run_scan IN_SCAN_TYPES="sca, secret"
+run_scan IN_SCAN_TYPES="sca, secret" IN_ACCESS_TOKEN=tok IN_POD=US1
 check "scan types" has "--scan-types sca,secret"
 
 t "evaluate-policy DENY fails"

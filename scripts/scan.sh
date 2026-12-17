@@ -39,6 +39,15 @@ if [ "$MODE" != "inventory-only" ]; then
   [ -n "$POD" ] || err "Mode '$MODE' needs a pod (input or QUALYS_POD env)."
 fi
 
+# The `secret` scan type downloads its rules from the Qualys backend in every mode, inventory-only included.
+# Without credentials and a pod it is dropped, so an offline inventory-only scan still works.
+SCAN_TYPES="$(nospace "${IN_SCAN_TYPES:-}")"
+if [[ ",$SCAN_TYPES," == *",secret,"* ]] && { [ "$HAS_CREDS" != true ] || [ -z "$POD" ]; }; then
+  SCAN_TYPES="$(printf '%s' ",$SCAN_TYPES," | sed 's/,secret,/,/g; s/^,//; s/,$//')"
+  [ -n "$SCAN_TYPES" ] || err "Scan type 'secret' needs credentials and a pod (inputs or QUALYS_* env)."
+  echo "::warning::Scan type 'secret' needs credentials and a pod; scanning '$SCAN_TYPES' only."
+fi
+
 OUT_DIR="${RUNNER_TEMP:-/tmp}/qscanner-output"
 mkdir -p "$OUT_DIR" || err "Cannot create '$OUT_DIR'."
 
@@ -46,7 +55,6 @@ mkdir -p "$OUT_DIR" || err "Cannot create '$OUT_DIR'."
 GLOBAL_ARGS=(--output-dir "$OUT_DIR")
 [ -n "$POD" ] && GLOBAL_ARGS+=(--pod "$POD")
 CMD_ARGS=(--mode "$MODE")
-SCAN_TYPES="$(nospace "${IN_SCAN_TYPES:-}")"
 [ -n "$SCAN_TYPES" ] && CMD_ARGS+=(--scan-types "$SCAN_TYPES")
 case "$MODE" in get-report | evaluate-policy) CMD_ARGS+=(--report-format "table,json,sarif") ;; esac
 [ "$MODE" = "evaluate-policy" ] && [ -n "${IN_POLICY_TAGS:-}" ] && CMD_ARGS+=(--policy-tags "$(nospace "$IN_POLICY_TAGS")")
@@ -66,19 +74,19 @@ run_qscanner() {
   echo "::endgroup::"
 }
 
-# OAuth first. If it fails with an authentication-type error (1 = generic error, 61 = unauthorized), retry once
-# with the access token when one is set.
+# Credentials are used in every mode when set. OAuth first; if it fails with an authentication-type error
+# (1 = generic error, 61 = unauthorized), retry once with the access token when one is set.
 MARKER="$(mktemp)"
-if [ "$MODE" = "inventory-only" ]; then
-  run_qscanner none
-elif [ "$HAS_OAUTH" = true ]; then
+if [ "$HAS_OAUTH" = true ]; then
   run_qscanner oauth
   if { [ "$RC" -eq 1 ] || [ "$RC" -eq 61 ]; } && [ "$HAS_TOKEN" = true ]; then
     echo "::warning::QScanner failed with OAuth credentials (exit code $RC); retrying with the access token."
     run_qscanner access-token
   fi
-else
+elif [ "$HAS_TOKEN" = true ]; then
   run_qscanner access-token
+else
+  run_qscanner none
 fi
 
 SARIF_FILE="$(find "$OUT_DIR" -type f -newer "$MARKER" -iname '*.sarif*' 2>/dev/null | head -n 1)"
