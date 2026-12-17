@@ -20,9 +20,8 @@ on:
         required: true
         default: latest
       target-repo:
-        description: 'Repository to scan (owner/name)'
-        required: true
-        default: yashrbankar/stock-agent
+        description: 'Repository to scan (owner/name); defaults to this repository'
+        required: false
 
 permissions: {}
 
@@ -40,7 +39,7 @@ jobs:
       - name: Checkout scan target
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ inputs.target-repo }}
+          repository: ${{ inputs.target-repo || github.repository }}
           path: scan-target
           persist-credentials: false
 

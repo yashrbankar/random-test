@@ -344,7 +344,7 @@ scripts/install.sh            resolves, downloads, verifies and caches QScanner
 scripts/scan.sh               validates inputs, runs QScanner, sets outputs and the job summary
 tests/run.sh                  unit tests (bash only, QScanner replaced by tests/stub/qscanner)
 examples/qscanner.yml         consumer workflow examples
-.github/workflows/ci.yml      ShellCheck, actionlint, zizmor, unit tests, smoke tests on Linux/macOS
+.github/workflows/ci.yml      ShellCheck, actionlint, unit tests, smoke tests on Linux/macOS
 .github/workflows/test.yml    manual integration test against the Qualys platform
 .github/workflows/release.yml moves the major tag (v1) when a release is published
 ```
