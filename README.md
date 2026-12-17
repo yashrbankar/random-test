@@ -7,7 +7,7 @@ Scan source code, container images and build artifacts with [Qualys QScanner](ht
 - Scan **code** (SCA, secrets), **container images**, **image archives**, **root filesystems** and **archives**.
 - Gate builds on **Qualys policy evaluation** (`ALLOW` / `DENY` / `AUDIT`).
 - **OAuth** with automatic fallback to an access token. Credentials only reach QScanner through environment variables and are masked in logs.
-- Installs QScanner with TLS-verified downloads and a **SHA256 check**. The binary and QScanner's data (java-db, layer cache) are **cached** between runs.
+- Installs QScanner via Qualys' official `download_qscanner.sh` (SHA256-verified by Qualys' script), reusing the installed binary on repeated runs, and **caches** QScanner's data (java-db, layer cache) between runs.
 - Linux (x64, arm64) and macOS runners.
 
 ## Table of contents
@@ -164,7 +164,7 @@ To gate without a Qualys policy, use the `findings-count` output:
 
 ### Several scans in one job
 
-The first call installs QScanner and puts it on `PATH`. Later calls can skip the setup. Give each scan its own `sarif-category` and `artifact-name`.
+The first call installs QScanner; later calls in the same job reuse the installed binary. Give each scan its own `sarif-category` and `artifact-name`.
 
 ```yaml
 - uses: Qualys/qscanner-action@v1
@@ -176,7 +176,6 @@ The first call installs QScanner and puts it on `PATH`. Later calls can skip the
 
 - uses: Qualys/qscanner-action@v1
   with:
-    skip-setup: 'true'
     command: image
     target: my-app:${{ github.sha }}
     sarif-category: qscanner-image
@@ -280,8 +279,7 @@ All inputs are optional.
 | Input | Default | Description |
 | --- | --- | --- |
 | `qscanner-version` | `latest` | e.g. `v5.2.0`. Pin it for reproducible builds |
-| `skip-setup` | `false` | Use the `qscanner` already on `PATH` |
-| `cache` | `true` | Cache the binary and QScanner data with `actions/cache` |
+| `cache` | `true` | Cache QScanner data with `actions/cache` |
 
 ## Outputs
 
@@ -298,10 +296,7 @@ All inputs are optional.
 
 ## Caching
 
-With `cache: 'true'` (default) the action uses `actions/cache` for:
-
-- the QScanner binary, keyed by version and platform, so repeated runs don't download it again;
-- QScanner's cache directory, including java-db (Java SCA) and the image layer cache, refreshed daily.
+With `cache: 'true'` (default) the action uses `actions/cache` for QScanner's cache directory, including java-db (Java SCA) and the image layer cache, refreshed daily.
 
 The secret-detection configuration that QScanner downloads from the Qualys platform is excluded from the cache. Set `cache: 'false'` to turn caching off, for example on self-hosted runners that keep their tool cache.
 
@@ -310,7 +305,7 @@ The secret-detection configuration that QScanner downloads from the Qualys platf
 - Reference a major version (`@v1`), which moves to each `v1.x.y` release, or pin the full commit SHA of a release for maximum supply-chain safety (`uses: Qualys/qscanner-action@<sha> # v1.0.0`) and let Dependabot update it.
 - Grant only `contents: read` and `security-events: write`.
 - The action's own dependencies (`actions/cache`, `actions/upload-artifact`, `github/codeql-action/upload-sarif`) are pinned to commit SHAs.
-- QScanner is downloaded over verified TLS from the URLs published by Qualys, and the binary's SHA256 is checked before use.
+- QScanner is installed with Qualys' official `download_qscanner.sh`, which validates the binary's SHA256 before use. The installer script itself is fetched over TLSv1.2+; Qualys' script downloads the binary with TLS verification disabled (`curl -k`).
 - All inputs reach the scripts through environment variables, never through `${{ }}` interpolation in shell code.
 
 ## QScanner version support
@@ -340,7 +335,7 @@ All exit codes are listed in the QScanner documentation. Set `log-level: debug` 
 
 ```
 action.yml                    composite action
-scripts/install.sh            resolves, downloads, verifies and caches QScanner
+scripts/install.sh            installs QScanner via Qualys' download_qscanner.sh
 scripts/scan.sh               validates inputs, runs QScanner, sets outputs and the job summary
 tests/run.sh                  unit tests (bash only, QScanner replaced by tests/stub/qscanner)
 examples/qscanner.yml         consumer workflow examples

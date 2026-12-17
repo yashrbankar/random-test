@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit tests for scripts/scan.sh and scripts/install.sh. No dependencies besides bash; QScanner is replaced by
+# Unit tests for scripts/scan.sh. No dependencies besides bash; QScanner is replaced by
 # tests/stub/qscanner. Run: bash tests/run.sh
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -178,33 +178,6 @@ t "unknown version skips version checks"
 run_scan QSCANNER_VERSION="" IN_SCAN_TYPES=all
 check "runs" eq "$STATUS" 0
 check "warning" log_has "Could not determine the QScanner version"
-
-# ------------------------------------------------------------------------------------------------------------
-t "install.sh parses the installer script"
-FIX="$ROOT/tests/fixtures/download_qscanner.sh"
-check "linux-amd64 url" eq "$(bash "$ROOT/scripts/install.sh" parse "$FIX" linux-amd64)" \
-  "https://cask.example.com/cs/p/abc/o/cs/qscanner/5.2.0-3/qscanner-5.2.0-3.linux-amd64.tar.gz"
-check "darwin-arm64 url" eq "$(bash "$ROOT/scripts/install.sh" parse "$FIX" darwin-arm64 | sed 's#.*/##')" \
-  "qscanner-5.2.0-3.darwin-arm64.tar.gz"
-check "windows-arm64 empty" eq "$(bash "$ROOT/scripts/install.sh" parse "$FIX" windows-arm64)" ""
-check "version from url" eq "$(bash "$ROOT/scripts/install.sh" version-from-url \
-  "https://x/qscanner/5.2.0-3/qscanner-5.2.0-3.linux-amd64.tar.gz?sig=1")" "5.2.0-3"
-
-t "install.sh rejects malformed versions"
-T="$(mktemp -d)"
-env -i PATH="$PATH" RUNNER_TEMP="$T" GITHUB_OUTPUT="$T/out" QSCANNER_VERSION="5.2;rm" \
-  bash "$ROOT/scripts/install.sh" resolve > "$T/log" 2>&1
-check "non-zero" [ $? -ne 0 ]
-check "message" log_has "Invalid qscanner-version"
-
-t "install.sh skip-setup uses qscanner from PATH"
-T="$(mktemp -d)"
-mkdir -p "$T/stub"
-env -i PATH="$(dirname "$STUB"):$PATH" RUNNER_TEMP="$T" GITHUB_OUTPUT="$T/out" STUB_DIR="$T/stub" SKIP_SETUP=true \
-  bash "$ROOT/scripts/install.sh" install > "$T/log" 2>&1
-check "exit 0" [ $? -eq 0 ]
-check "path" grep -q "^qscanner-path=$STUB$" "$T/out"
-check "version" grep -q "^qscanner-version=v5.2.0-3$" "$T/out"
 
 # ------------------------------------------------------------------------------------------------------------
 echo ""

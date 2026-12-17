@@ -96,10 +96,11 @@ shell code. Every line of each secret value is masked in the logs (including
 values that do not come from `secrets.*`), and credential flags passed in
 `extra-args` are rejected outright.
 
-**Downloads.** The QScanner binary is downloaded over TLSv1.2+ from URLs
-published by Qualys, and its SHA256 checksum is verified against the checksum
-shipped in the archive before the binary is executed. The downloaded archive
-is removed after installation.
+**Downloads.** The installer script is fetched from Qualys over TLSv1.2+.
+Installation then runs Qualys' official `download_qscanner.sh`, which validates
+the binary's SHA256 checksum before use. Note that Qualys' script downloads the
+binary with TLS certificate verification disabled (`curl -k`); the binary's
+authenticity therefore rests on Qualys' SHA256 check and the Qualys URLs.
 
 **Caching.** QScanner's secret-detection configuration is excluded from the
 cache because `actions/cache` caches are readable by every workflow of the

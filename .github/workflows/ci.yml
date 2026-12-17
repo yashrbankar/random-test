@@ -65,7 +65,6 @@ jobs:
           mode: inventory-only
           output-dir: ${{ runner.temp }}/qscanner-second
           upload-sarif: 'false'
-          skip-setup: 'true'
           job-summary: 'false'
 
       - name: Check outputs
@@ -86,4 +85,3 @@ jobs:
           ls "$OUTPUT_DIR"/*ScanResult.json
           test "$AGAIN_PATH" = "$QSCANNER_PATH"
           test "$AGAIN_EXIT_CODE" = 0
-          command -v qscanner

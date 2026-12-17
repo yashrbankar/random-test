@@ -3,11 +3,8 @@
 name: QScanner
 
 on:
-  push:
-    branches: [main]
+  push:             # scan on every commit to any branch
   pull_request:
-  schedule:
-    - cron: '0 3 * * 1'   # weekly, picks up newly published vulnerabilities
 
 permissions:
   contents: read

@@ -14,5 +14,5 @@ First public release.
 - SARIF upload to GitHub code scanning, workflow artifact upload and job summary with SARIF result counts.
 - Inputs `scan-types`, `policy-tags`, `qualys-tags`, `exclude-dirs`, `exclude-files`, `format`, `report-format`, `scan-timeout`, `extra-args`.
 - Outputs `exit-code`, `policy-result`, `sarif-file`, `findings-count`, `output-dir`, `auth-method`, `qscanner-path`, `qscanner-version`.
-- QScanner installation over verified TLS with a SHA256 check, `latest` or pinned versions, `skip-setup`, and caching of the binary and QScanner data (`cache`).
+- QScanner installation via Qualys' official `download_qscanner.sh` (SHA256-validated), `latest` or pinned versions, and caching of QScanner data (`cache`).
 - Linux (x64, arm64) and macOS runners.

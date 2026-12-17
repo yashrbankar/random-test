@@ -141,12 +141,8 @@ inputs:
     description: 'QScanner version to install, e.g. v5.2.0, or `latest`. Pin a version for reproducible builds.'
     required: false
     default: 'latest'
-  skip-setup:
-    description: 'Use the qscanner binary already on PATH, e.g. when the action runs several times in one job.'
-    required: false
-    default: 'false'
   cache:
-    description: 'Cache the QScanner binary and its data (java-db, layer cache) with actions/cache.'
+    description: 'Cache QScanner data (java-db, layer cache) with actions/cache.'
     required: false
     default: 'true'
 
@@ -179,32 +175,12 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: Resolve QScanner version
-      id: resolve
-      shell: bash
-      env:
-        QSCANNER_VERSION: ${{ inputs.qscanner-version }}
-        SKIP_SETUP: ${{ inputs.skip-setup }}
-      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh" resolve
-
-    # Third-party actions are pinned to commit SHAs so tags can't be moved under us; Dependabot keeps them current.
-    - name: Cache QScanner binary
-      if: ${{ inputs.cache == 'true' && steps.resolve.outputs.bin-dir != '' }}
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ steps.resolve.outputs.bin-dir }}
-        key: qscanner-bin-${{ steps.resolve.outputs.os-arch }}-${{ steps.resolve.outputs.version }}
-
     - name: Install QScanner
       id: install
       shell: bash
       env:
-        SKIP_SETUP: ${{ inputs.skip-setup }}
-        RESOLVED_VERSION: ${{ steps.resolve.outputs.version }}
-        ARTIFACT_URL: ${{ steps.resolve.outputs.artifact-url }}
-        BIN_DIR: ${{ steps.resolve.outputs.bin-dir }}
-        INSTALLER: ${{ steps.resolve.outputs.installer }}
-      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh" install
+        QSCANNER_VERSION: ${{ inputs.qscanner-version }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/install.sh"
 
     # Caches java-db and the image layer cache. The secret-detection config fetched from the Qualys platform is
     # excluded: caches are readable by every workflow of the repository.
@@ -215,8 +191,8 @@ runs:
         path: |
           ${{ runner.temp }}/qscanner-cache
           !${{ runner.temp }}/qscanner-cache/secret_config.json
-        key: qscanner-cache-${{ steps.resolve.outputs.os-arch }}-${{ steps.resolve.outputs.date }}
-        restore-keys: qscanner-cache-${{ steps.resolve.outputs.os-arch }}-
+        key: qscanner-cache-${{ steps.install.outputs.os-arch }}-${{ steps.install.outputs.date }}
+        restore-keys: qscanner-cache-${{ steps.install.outputs.os-arch }}-
 
     - name: Run QScanner
       id: scan
