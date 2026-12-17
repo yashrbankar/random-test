@@ -1,0 +1,6 @@
+# Unconfirmed items — confirm with Legal / DevOps / SecOps before acting (see AGENTS.md, "Do not guess").
+
+- [ ] Qualys policy tags for evaluate-policy: test.yml now takes them via the `policy-tags` workflow input (default empty, nothing guessed). Fill in the real tags used by the Qualys release account once confirmed.
+- [ ] stock-agent/.github/workflows/qscanner.yml still hardcodes the guessed policy tags `'dev,all'` (line 45). stock-agent is read-only, so it was not changed — needs an explicit go-ahead before replacing with a placeholder/input.
+- [ ] release.yml moves the major tag (vX) with a force-push using the github-actions[bot] identity. This is the standard major-tag pattern (bot id 41898282 is GitHub-documented), but confirm the release/tag workflow with DevOps before the first real release.
+- [ ] Confirm with DevOps/SecOps that QUALYS_CLIENT_ID / QUALYS_CLIENT_SECRET / QUALYS_ACCESS_TOKEN (secrets) and QUALYS_POD (variable) are provisioned for this repo — workflows only reference the `secrets.*` / `vars.*` placeholders.

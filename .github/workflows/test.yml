@@ -22,6 +22,10 @@ on:
       target-repo:
         description: 'Repository to scan (owner/name); defaults to this repository'
         required: false
+      policy-tags:
+        description: 'Comma separated policy tags for evaluate-policy mode. Confirm the real tags with DevOps/SecOps; empty evaluates with no tags (likely AUDIT).'
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -55,7 +59,7 @@ jobs:
           command: code
           target: scan-target
           mode: ${{ inputs.mode }}
-          policy-tags: ${{ inputs.mode == 'evaluate-policy' && 'dev,all' || '' }}
+          policy-tags: ${{ inputs.policy-tags }}
           sarif-category: qscanner-code-${{ inputs.mode }}
           upload-artifact: 'true'
           artifact-name: qscanner-code-${{ inputs.mode }}

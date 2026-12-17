@@ -128,7 +128,7 @@ Policies are defined in Qualys. With `mode: evaluate-policy`, QScanner returns `
   id: qscanner
   with:
     mode: evaluate-policy
-    policy-tags: production
+    policy-tags: <policy-tag>   # replace with the tag(s) of the policies in your Qualys account
     client-id: ${{ secrets.QUALYS_CLIENT_ID }}
     client-secret: ${{ secrets.QUALYS_CLIENT_SECRET }}
     pod: ${{ vars.QUALYS_POD }}
