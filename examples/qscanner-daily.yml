@@ -1,0 +1,43 @@
+# Ready-to-use scheduled QScanner workflow: copy this file into your repository as
+# .github/workflows/qscanner-daily.yml, then:
+#   1. Add the Qualys credentials as repository secrets: QUALYS_CLIENT_ID and
+#      QUALYS_CLIENT_SECRET (OAuth), and/or QUALYS_ACCESS_TOKEN.
+#   2. Replace <POD> with your platform POD (see https://www.qualys.com/platform-identification/).
+#   3. Replace <owner>/<repo>@<ref> with this action's repository and version.
+# The cron schedule runs daily at 02:00 UTC; adjust it to your needs.
+name: QScanner Daily
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qscanner:
+    name: QScanner code scan
+    runs-on: ubuntu-latest
+    env:
+      QUALYS_CLIENT_ID: ${{ secrets.QUALYS_CLIENT_ID }}
+      QUALYS_CLIENT_SECRET: ${{ secrets.QUALYS_CLIENT_SECRET }}
+      QUALYS_ACCESS_TOKEN: ${{ secrets.QUALYS_ACCESS_TOKEN }}
+    permissions:
+      contents: read
+      security-events: write   # upload SARIF to code scanning
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Scan with QScanner
+        uses: <owner>/<repo>@<ref>
+        with:
+          args: code --mode get-report --scan-types sca,secret --pod <POD> --report-format table,json,sarif --output-dir qscanner-output .
+      - name: Upload QScanner reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qscanner-output
+          path: qscanner-output   # the --output-dir from args
