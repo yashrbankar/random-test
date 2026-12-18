@@ -6,64 +6,14 @@ branding:
   color: 'red'
 
 inputs:
-  client-id:
-    description: 'Qualys OAuth client ID (preferred). Falls back to the QUALYS_CLIENT_ID env variable.'
-    required: false
-    default: ''
-  client-secret:
-    description: 'Qualys OAuth client secret. Store it as a secret. Falls back to the QUALYS_CLIENT_SECRET env variable.'
-    required: false
-    default: ''
-  access-token:
-    description: 'Qualys access token. Store it as a secret. Falls back to QUALYS_ACCESS_TOKEN. Used alone, or as fallback when OAuth fails.'
-    required: false
-    default: ''
-  pod:
-    description: 'Qualys platform POD, e.g. US1, EU1. Falls back to the QUALYS_POD env variable. See https://www.qualys.com/platform-identification/.'
-    required: false
-    default: ''
-  mode:
-    description: 'QScanner mode: auto, inventory-only, scan-only, get-report or evaluate-policy. `auto` uses get-report when credentials are set, otherwise inventory-only.'
-    required: false
-    default: 'auto'
-  scan-types:
-    description: 'Comma separated QScanner scan types.'
-    required: false
-    default: 'sca,secret'
-  policy-tags:
-    description: 'Comma separated policy tags used when mode is evaluate-policy.'
+  args:
+    description: 'The exact QScanner command line to run, passed verbatim (space separated), e.g. `code --mode get-report --scan-types sca,secret --pod US1 --report-format table,json,sarif --output-dir qscanner-output .`. QScanner validates it; the action adds nothing. Qualys credentials come from the QUALYS_CLIENT_ID, QUALYS_CLIENT_SECRET and QUALYS_ACCESS_TOKEN environment variables.'
     required: false
     default: ''
   qscanner-version:
     description: 'QScanner version to install (v5.1.0+), e.g. v5.2.0, or `latest`.'
     required: false
     default: 'latest'
-  sarif-category:
-    description: 'Category of the SARIF upload to GitHub code scanning (needs `security-events: write`).'
-    required: false
-    default: 'qualys-qscanner'
-  upload-artifact:
-    description: 'Upload the QScanner output directory as a workflow artifact.'
-    required: false
-    default: 'false'
-  artifact-name:
-    description: 'Name of the uploaded artifact. Must be unique within a workflow run.'
-    required: false
-    default: 'qscanner-output'
-
-outputs:
-  exit-code:
-    description: 'Exit code returned by QScanner.'
-    value: ${{ steps.scan.outputs.exit-code }}
-  policy-result:
-    description: 'Policy evaluation result: ALLOW, DENY or AUDIT (empty unless mode is evaluate-policy).'
-    value: ${{ steps.scan.outputs.policy-result }}
-  sarif-file:
-    description: 'Path to the generated SARIF report (empty if none).'
-    value: ${{ steps.scan.outputs.sarif-file }}
-  output-dir:
-    description: 'Directory containing the QScanner output.'
-    value: ${{ steps.scan.outputs.output-dir }}
 
 runs:
   using: 'composite'
@@ -80,14 +30,7 @@ runs:
       shell: bash
       env:
         QSCANNER_BIN: ${{ steps.install.outputs.qscanner-path }}
-        # Inputs use IN_* names so QUALYS_* variables set in the caller's workflow/job env are not overridden.
-        IN_CLIENT_ID: ${{ inputs.client-id }}
-        IN_CLIENT_SECRET: ${{ inputs.client-secret }}
-        IN_ACCESS_TOKEN: ${{ inputs.access-token }}
-        IN_POD: ${{ inputs.pod }}
-        IN_MODE: ${{ inputs.mode }}
-        IN_SCAN_TYPES: ${{ inputs.scan-types }}
-        IN_POLICY_TAGS: ${{ inputs.policy-tags }}
+        IN_ARGS: ${{ inputs.args }}
       run: bash "$GITHUB_ACTION_PATH/scripts/scan.sh"
 
     - name: Upload SARIF to GitHub code scanning
@@ -95,15 +38,6 @@ runs:
       uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         sarif_file: ${{ steps.scan.outputs.sarif-file }}
-        category: ${{ inputs.sarif-category }}
-
-    - name: Upload QScanner output as artifact
-      if: ${{ always() && inputs.upload-artifact == 'true' && steps.scan.outputs.output-dir != '' }}
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: ${{ inputs.artifact-name }}
-        path: ${{ steps.scan.outputs.output-dir }}
-        if-no-files-found: warn
 
     - name: Report QScanner result
       if: ${{ always() && steps.scan.outputs.fail-rc != '' }}

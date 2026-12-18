@@ -15,7 +15,10 @@ printf '%s\n' "$@" > "$STUB_DIR/args.$n"
 out=""
 prev=""
 for a in "$@"; do
-  [ "$prev" = "--output-dir" ] && out="$a"
+  case "$a" in
+    --output-dir=*) out="${a#--output-dir=}" ;;
+    *) [ "$prev" = "--output-dir" ] && out="$a" ;;
+  esac
   prev="$a"
 done
 if [ -n "$out" ] && [ -n "${STUB_WRITE_SARIF:-}" ]; then
