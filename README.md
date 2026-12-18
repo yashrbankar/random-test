@@ -36,6 +36,7 @@ jobs:
           args: code --mode get-report --scan-types sca,secret --pod US1 --report-format table,json,sarif --output-dir qscanner-output .
 ```
 
+<<<<<<< HEAD
 ### Ready-to-use workflow templates
 
 Copy one of the files below into your repository's `.github/workflows/` directory, then follow the steps above (secrets, POD, action reference):
@@ -45,6 +46,8 @@ Copy one of the files below into your repository's `.github/workflows/` director
 | [`examples/qscanner.yml`](examples/qscanner.yml) | Scan on every push, pull request and manual run |
 | [`examples/qscanner-daily.yml`](examples/qscanner-daily.yml) | Scheduled daily scan (cron) plus manual runs |
 
+=======
+>>>>>>> 2739314799ee004a549441e043b808be118a7884
 ## Pass-through of QScanner parameters
 
 The action is a thin wrapper around the QScanner CLI. The `args` input is the **exact QScanner command line**, passed verbatim (space separated): the action adds no flags, no defaults and no parameter checks. **QScanner itself accepts or rejects the values.** Any QScanner global or command option (current or future) works without an action update.
