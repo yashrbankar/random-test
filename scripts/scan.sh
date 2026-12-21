@@ -1,24 +1,32 @@
 #!/usr/bin/env bash
-# Runs the QScanner command provided by the `args` input verbatim.
-# QScanner failures are reported through the `fail-rc` step output so the SARIF upload still runs before the step fails.
-# The action adds no flags and no parameter checks: the user's args reach QScanner unchanged, and QScanner
-# accepts or rejects them.
+# Builds the QScanner command line from the action's default inputs (each input becomes the matching QScanner
+# flag when it is non-empty, so an empty input is simply omitted), then appends the `args` input verbatim
+# (space separated) for any extra parameter the user wants to pass. QScanner failures are reported through the
+# `fail-rc` step output so the SARIF upload still runs before the step fails. The action adds no validation:
+# the resulting command is passed unchanged, and QScanner accepts or rejects it.
 set -uo pipefail
 
 err() { echo "::error::$*"; exit 2; }
 
 { [ -n "${QSCANNER_BIN:-}" ] && [ -x "$QSCANNER_BIN" ]; } || err "QScanner binary not found."
 
-# The user's QScanner command line, split on whitespace and passed unchanged.
-ARGS=()
+# Default inputs -> the QScanner command line.
+ARGS=(code)
+[ -n "${IN_MODE:-}" ] && ARGS+=(--mode "$IN_MODE")
+[ -n "${IN_SCAN_TYPES:-}" ] && ARGS+=(--scan-types "$IN_SCAN_TYPES")
+[ -n "${IN_POD:-}" ] && ARGS+=(--pod "$IN_POD")
+[ -n "${IN_REPORT_FORMAT:-}" ] && ARGS+=(--report-format "$IN_REPORT_FORMAT")
+[ -n "${IN_OUTPUT_DIR:-}" ] && ARGS+=(--output-dir "$IN_OUTPUT_DIR")
+[ -n "${IN_PATH:-}" ] && ARGS+=("$IN_PATH")
+
+# Extra parameters from the `args` input, appended verbatim.
 if [ -n "${IN_ARGS:-}" ]; then
-  read -r -a ARGS <<< "$IN_ARGS"
-else
-  err "The 'args' input is required, e.g. args: code --mode get-report --scan-types sca,secret --pod US1 ."
+  read -r -a EXTRA <<< "$IN_ARGS"
+  ARGS+=("${EXTRA[@]}")
 fi
 
 # The command is run as given. QScanner's output directory is only read (not modified) so the SARIF file can be
-# found for the code-scanning upload; without --output-dir in args the upload is skipped.
+# found for the code-scanning upload; without --output-dir the upload is skipped.
 OUT_DIR=""
 prev=""
 for a in "${ARGS[@]}"; do
@@ -31,7 +39,7 @@ done
 if [ -n "$OUT_DIR" ]; then
   mkdir -p "$OUT_DIR" || err "Cannot create '$OUT_DIR'."
 else
-  echo "::warning::No --output-dir in 'args'; the SARIF upload will be skipped."
+  echo "::warning::No --output-dir in the command; the SARIF upload will be skipped."
 fi
 
 echo "::group::qscanner ${ARGS[*]}"

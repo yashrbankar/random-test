@@ -34,10 +34,17 @@ jobs:
       - name: Scan with QScanner
         uses: <owner>/<repo>@<ref>
         with:
-          args: code --mode get-report --scan-types sca,secret --pod <POD> --report-format table,json,sarif --output-dir qscanner-output .
+          mode: get-report
+          scan-types: sca,secret
+          pod: <POD>
+          report-format: table,json,sarif
+          output-dir: qscanner-output
+          path: .
+          # Optional: extra QScanner options, appended to the command verbatim, e.g.
+          # args: --policy-tags dev,prod
       - name: Upload QScanner reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: qscanner-output
-          path: qscanner-output   # the --output-dir from args
+          path: qscanner-output   # the output-dir input

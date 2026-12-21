@@ -6,8 +6,32 @@ branding:
   color: 'red'
 
 inputs:
+  mode:
+    description: 'QScanner scan mode, e.g. get-report, inventory-only, scan-only or evaluate-policy.'
+    required: false
+    default: 'get-report'
+  scan-types:
+    description: 'Comma-separated scan types, e.g. sca,secret.'
+    required: false
+    default: 'sca,secret'
+  pod:
+    description: 'Your Qualys platform POD, e.g. US1 (see https://www.qualys.com/platform-identification/). Omitted when empty.'
+    required: false
+    default: ''
+  report-format:
+    description: 'Comma-separated report formats; `sarif` is needed for the code-scanning upload, e.g. table,json,sarif.'
+    required: false
+    default: 'table,json,sarif'
+  output-dir:
+    description: 'Directory QScanner writes its reports to; the action reads it to find the SARIF file for the code-scanning upload.'
+    required: false
+    default: 'qscanner-output'
+  path:
+    description: 'Path to scan, relative to the repository root.'
+    required: false
+    default: '.'
   args:
-    description: 'The exact QScanner command line to run, passed verbatim (space separated), e.g. `code --mode get-report --scan-types sca,secret --pod US1 --report-format table,json,sarif --output-dir qscanner-output .`. QScanner validates it; the action adds nothing. Qualys credentials come from the QUALYS_CLIENT_ID, QUALYS_CLIENT_SECRET and QUALYS_ACCESS_TOKEN environment variables.'
+    description: 'Extra QScanner options, appended to the command verbatim (space separated), e.g. `--policy-tags dev,prod`. Optional; QScanner validates them. Qualys credentials come from the QUALYS_CLIENT_ID, QUALYS_CLIENT_SECRET and QUALYS_ACCESS_TOKEN environment variables.'
     required: false
     default: ''
   qscanner-version:
@@ -31,6 +55,12 @@ runs:
       env:
         QSCANNER_BIN: ${{ steps.install.outputs.qscanner-path }}
         IN_ARGS: ${{ inputs.args }}
+        IN_MODE: ${{ inputs.mode }}
+        IN_SCAN_TYPES: ${{ inputs.scan-types }}
+        IN_POD: ${{ inputs.pod }}
+        IN_REPORT_FORMAT: ${{ inputs.report-format }}
+        IN_OUTPUT_DIR: ${{ inputs.output-dir }}
+        IN_PATH: ${{ inputs.path }}
       run: bash "$GITHUB_ACTION_PATH/scripts/scan.sh"
 
     - name: Upload SARIF to GitHub code scanning
